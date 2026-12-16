@@ -1,75 +1,111 @@
-# Watch Later Manager (extension Firefox personnelle)
+# Watch Later Manager
 
-- **Nettoyage en masse** de « À regarder plus tard » (tout, vues, plus anciennes que N jours, indisponibles).
-- **Bouton horloge « Regarder plus tard »** sous les vidéos, juste après « Enregistrer ».
-- **Popup** : où vous êtes, lien vers la liste, dernier nettoyage, réglages, diagnostic.
+A Firefox extension that bulk-cleans your YouTube **Watch Later** list and brings back a one-click **Watch later** button under videos.
 
-Aucune requête réseau, aucun script distant. L'extension clique dans la page comme vous le feriez,
-et ne stocke que les réglages et le résumé du dernier nettoyage (`storage.local`).
+> Personal project, not affiliated with YouTube or Google. It works by clicking through YouTube's own interface, the way you would by hand.
 
-## Charger l'extension
+## Features
 
-1. Firefox → `about:debugging#/runtime/this-firefox`
-2. **Charger un module complémentaire temporaire…** → choisir `manifest.json` dans ce dossier.
-3. Ouvrir ou recharger un onglet YouTube (vidéo ou `youtube.com/playlist?list=WL`).
+**Cleaner panel** on `youtube.com/playlist?list=WL`
+- Four modes: remove **everything**, **watched only** (progress ≥ a threshold, 90 % by default), **older than N days**, or **unavailable only** (deleted or private videos).
+- Live preview ("12 of 48 videos will be removed"), a confirmation prompt that can't be skipped, a **Stop** button that works at any time, and a summary at the end.
+- Optional **CSV export** of the list (title, channel, link, progress, age) before you clean.
+- Paced removals (about 1.5 to 2.5 s apart, slightly randomised; adjustable).
 
-Si rien n'apparaît : `about:addons` → Watch Later Manager → **Permissions** → autoriser l'accès à
-`www.youtube.com`. Le module temporaire disparaît à la fermeture de Firefox ; il suffit de le recharger.
+**Watch later button** on video pages
+- A round clock button right after **Save**. One click adds the video to Watch Later; a check mark shows it's saved; clicking again removes it.
+- Detects the current state when a video opens, and follows YouTube's in-page navigation between videos.
 
-## Utilisation
+**Toolbar popup**
+- Shows where you are, links to Watch Later, summarises the last cleanup, holds the settings, and runs the **diagnostic**.
 
-**Page « À regarder plus tard »** : le panneau apparaît en haut de la liste.
-1. Choisir un mode, puis **Analyser la liste** (défile jusqu'en bas pour tout charger, puis compte).
-2. Optionnel : **Exporter la liste (CSV)**.
-3. **Supprimer…** : une confirmation (mode et nombre) est toujours demandée.
-4. **Arrêter** fonctionne à tout moment ; ce qui est déjà supprimé le reste.
+The interface is in English by default and in French when Firefox is set to French.
 
-**Page vidéo** : bouton horloge = pas enregistrée ; coche = dans « À regarder plus tard ». Un clic bascule.
+## Install
 
-## Quand YouTube casse quelque chose : le diagnostic
+The extension isn't on addons.mozilla.org. Load it from source:
 
-1. Sur la page qui pose problème (vidéo ou liste), cliquer l'icône de l'extension → **Lancer le diagnostic**.
-2. Un fichier `wlm-diagnostic-….json` est téléchargé. Il contient la *structure* de la page
-   (balises, classes, attributs aria, noms des champs de données), sans titres, chaînes ni noms de playlists.
-3. Le déposer dans `diagnostics/` dans ce dossier et demander la correction à Claude, ou corriger à la main :
+1. Download or clone this repository.
+2. In Firefox, open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select `extension/manifest.json`.
+4. Reload any open YouTube tab.
 
-**Correction à la main** : tout est dans `selectors.js`.
-- `SEL` : chaque entrée est une liste de sélecteurs essayés dans l'ordre. Ajouter la nouvelle variante
-  **en tête**, garder les anciennes.
-- `DATA` : chemins de lecture des données internes (`.data`) des composants YouTube. C'est la source
-  prioritaire ; le HTML sert de secours.
-- `TEXT` : libellés et unités de date multilingues.
+A temporary add-on is removed when Firefox closes; repeat step 3 to load it again. If nothing shows up, check `about:addons` → Watch Later Manager → **Permissions** and allow access to `www.youtube.com`.
 
-Après modification : `about:debugging` → **Recharger**, puis recharger l'onglet YouTube.
+Requires Firefox 128 or later.
 
-## Comment ça marche (et sécurité)
+## Usage
 
-- Les infos (id, progression, date, disponibilité) sont lues d'abord dans les données internes de la page
-  (`element.wrappedJSObject.data`), sinon dans le HTML.
-- Suppression : ⋮ → entrée « Retirer de <playlist> ». L'entrée est identifiée par son action interne
-  (`ACTION_REMOVE_VIDEO_BY_VIDEO_ID`, avec vérification de l'id de la vidéo), sinon par le nom de la playlist.
-  Si rien n'est trouvé sans ambiguïté, le script s'arrête sans cliquer.
-- Après chaque clic, le script vérifie que la vidéo a bien disparu ; sinon il s'arrête.
-- Rythme : environ 1,5–2,5 s entre suppressions, avec un peu de hasard (réglable dans le popup).
+1. Open your Watch Later list. The cleaner panel appears above the videos.
+2. Pick a mode, then **Scan list**. The extension scrolls to load the whole list and counts what each mode would remove.
+3. Optionally **Export list (CSV)**.
+4. **Remove…**, then confirm. **Stop** halts the run; videos already removed stay removed.
 
-## Limites connues
+YouTube hides unavailable videos by default. For "Unavailable only", first open the playlist's ⋮ menu → **Show unavailable videos**, then scan.
 
-- YouTube change souvent sa page : utiliser le diagnostic quand ça casse.
-- **Navigation depuis l'accueil ou la recherche** : les permissions ne couvrent que `/watch*` et `/playlist*`.
-  Si vous arrivez sur une vidéo en cliquant depuis l'accueil (sans rechargement), le bouton n'apparaît
-  qu'après un rechargement (F5). Entre vidéos, ou entre une vidéo et la liste, ça marche.
-- **État initial du bouton** : pour savoir si la vidéo est déjà enregistrée, le script ouvre la boîte
-  « Enregistrer » de façon invisible environ 2 s après l'arrivée sur la vidéo, puis la referme.
-- « Plus anciennes que N jours » utilise la date de mise en ligne si la date d'ajout n'est pas affichée
-  (le panneau indique laquelle est utilisée).
-- « Vues » = progression ≥ seuil : une vidéo à moitié vue n'est pas supprimée.
+## Privacy and permissions
 
-## Plan de test
+- **Host access** only to `https://www.youtube.com/watch*` and `https://www.youtube.com/playlist*`.
+- **`storage`** for a few settings (mode, threshold, pacing) and the last cleanup summary, kept locally.
+- **No network requests** of its own: no `fetch`, no `XMLHttpRequest`, no remote scripts, no analytics.
+- The CSV export and the diagnostic file are generated locally and saved through your browser's download.
 
-1. Charger sur la page « À regarder plus tard », analyser, vérifier les comptes de chaque mode.
-2. Lancer le **Diagnostic** sur la liste et sur une vidéo : tout doit répondre.
-3. Tester d'abord « Indisponibles seulement » puis « Vues seulement ».
-4. Tester **Arrêter** en cours de route.
-5. Ouvrir une vidéo : le bouton apparaît, enregistre, bascule.
-6. Passer d'une vidéo à l'autre sans recharger : le bouton revient avec le bon état.
-7. Nettoyage complet en dernier (après un export CSV si besoin).
+## When YouTube changes its page
+
+YouTube updates its markup regularly, so selectors break from time to time. The extension stops with a clear message instead of clicking blindly.
+
+1. On the page that misbehaves, click the extension icon → **Run diagnostic**.
+2. A `wlm-diagnostic-….json` file is downloaded. It describes the page *structure* (tags, classes, aria attributes, data field names) and contains no titles, channel names or playlist names.
+3. Update `extension/src/selectors.js`, the only file that knows about YouTube's structure:
+   - `SEL`: CSS selectors. Each entry is a list tried in order; add the new variant **first** and keep the old ones.
+   - `DATA`: where to read YouTube's internal component data, the primary source (the HTML is the fallback).
+   - `TEXT`: multilingual labels and relative-date units.
+4. In `about:debugging`, click **Reload**, then reload the YouTube tab.
+
+## How it works
+
+- **Reading**: video id, progress, age and availability are read first from the data YouTube attaches to its components (`element.wrappedJSObject.data`), then from the HTML if needed.
+- **Removing**: ⋮ menu → "Remove from Watch later". The entry is identified by its internal action (`ACTION_REMOVE_VIDEO`), checked against the target video's playlist entry id, with the playlist name as a fallback. After each click the extension checks that the video is gone; otherwise it stops.
+- **Saving**: the clock button opens YouTube's Save sheet invisibly, toggles the Watch Later entry and closes the sheet.
+
+## Project structure
+
+```
+extension/
+  manifest.json
+  _locales/en/, _locales/fr/   UI strings
+  src/
+    selectors.js               all YouTube-specific selectors and data paths
+    common.js                  shared helpers (DOM queries, waits, i18n)
+    playlist.js                cleaner panel and removal logic
+    watchpage.js               Watch later button
+    diagnostic.js              structure export for troubleshooting
+    content.css                styles injected into YouTube
+  popup/                       toolbar popup
+  icons/
+diagnostics/                   drop diagnostic files here (git-ignored)
+```
+
+## Known limitations
+
+- **Videos "blocked due to content"** look like normal videos in the list and can't be detected; remove them by hand.
+- **Coming from the home page or search**: permissions only cover `/watch` and `/playlist`, so after an in-page navigation from elsewhere on YouTube the button appears only after a reload. Moving between videos works.
+- **"Older than N days"** uses the upload date when YouTube doesn't show the date added; the panel says which one it uses.
+- **"Watched"** is based on the progress bar, so a half-watched video isn't removed in that mode.
+- **Firefox only** for now. Chrome and Edge need a page-world script to read YouTube's data, and PNG icons.
+
+## Development
+
+No build step: the `extension/` folder is loaded as is. To lint it with Mozilla's tool:
+
+```sh
+npx web-ext lint --source-dir extension
+```
+
+## How this was built
+
+This extension was written with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant. The author wrote the specification, made the design decisions, and tested each step on real YouTube pages. Claude wrote the code and fixed selectors from the diagnostic files. Commits list Claude as co-author.
+
+## License
+
+[MIT](LICENSE)

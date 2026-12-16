@@ -1,11 +1,7 @@
 "use strict";
-/* Bouton « Regarder plus tard » sous les vidéos, page youtube.com/watch */
+/* "Watch later" button under videos, page youtube.com/watch */
 (() => {
-  const FR = (document.documentElement.lang || "fr").toLowerCase().startsWith("fr");
-  const T = FR
-    ? { add: "Regarder plus tard", remove: "Retirer de À regarder plus tard", busy: "…", err: "Erreur : " }
-    : { add: "Watch later", remove: "Remove from Watch later", busy: "…", err: "Error: " };
-
+  const t = WLM.t;
   const ICON_CLOCK =
     "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z";
   const ICON_CHECK = "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
@@ -14,7 +10,7 @@
   let btn = null;
   let path = null;
   let currentId = null;
-  let saved = null; // true / false / null (inconnu)
+  let saved = null; // true / false / null (unknown)
   let busy = false;
   let errorMsg = null;
   let detectTimer = null;
@@ -22,7 +18,7 @@
   const isWatch = () => location.pathname === "/watch";
   const videoId = () => new URLSearchParams(location.search).get("v");
 
-  /* ---------- Bouton ---------- */
+  /* ---------- Button ---------- */
 
   function makeButton() {
     const NS = "http://www.w3.org/2000/svg";
@@ -50,9 +46,9 @@
     btn.classList.toggle("wlm-on", saved === true);
     btn.classList.toggle("wlm-unknown", saved === null);
     btn.classList.toggle("wlm-error", !!errorMsg);
-    const label = busy ? T.busy : errorMsg ? T.err + errorMsg : saved === true ? T.remove : T.add;
-    btn.title = label;
-    btn.setAttribute("aria-label", saved === true ? T.remove : T.add);
+    const label = saved === true ? t("wlRemove") : t("wlAdd");
+    btn.title = busy ? "…" : errorMsg ? t("wlError", errorMsg) : label;
+    btn.setAttribute("aria-label", label);
     btn.setAttribute("aria-pressed", saved === true ? "true" : "false");
   }
 
@@ -79,7 +75,7 @@
     }
   }
 
-  /* ---------- Boîte « Enregistrer » ---------- */
+  /* ---------- Save dialog ---------- */
 
   async function openSaveDialog(root) {
     const save = findSaveButton(root);
@@ -87,9 +83,9 @@
       save.click();
       return;
     }
-    // Fenêtre étroite : « Enregistrer » est caché dans le menu « … ».
+    // Narrow window: "Save" is hidden in the "…" menu.
     const more = WLM.qVisible("overflowButton", root);
-    if (!more) throw new Error("bouton Enregistrer introuvable (TEXT.saveLabels / overflowButton)");
+    if (!more) throw new Error(t("errNoSaveButton"));
     more.click();
     const entries = await WLM.waitFor(() => {
       const v = WLM.qaVisible("popupMenuItem");
@@ -98,24 +94,24 @@
     const entry = entries && entries.find((e) => WLM.TEXT.saveLabels.some((l) => WLM.norm(e.textContent).startsWith(l)));
     if (!entry) {
       WLM.pressEscape();
-      throw new Error("entrée Enregistrer introuvable dans le menu « … »");
+      throw new Error(t("errNoSaveEntry"));
     }
     WLM.clickMenuItem(entry);
   }
 
-  // Trouve l'option « À regarder plus tard » : par données, par nom, puis par position (1re).
+  // Finds the "Watch later" option: by data, by name, then by position (first).
   function findWLOption() {
     const opts = WLM.qaVisible("saveOption");
     if (!opts.length) return null;
-    const isWLName = (t) => WLM.TEXT.watchLaterNames.some((n) => WLM.norm(t) === n);
+    const isWLName = (s) => WLM.TEXT.watchLaterNames.some((n) => WLM.norm(s) === n);
     const byData = opts.find((o) => {
       const d = WLM.DATA.saveOption(o);
       return d && (d.playlistId === "WL" || (d.title && isWLName(d.title)));
     });
     if (byData) return byData;
     const byName = opts.find((o) => {
-      const t = WLM.norm(o.textContent);
-      return WLM.TEXT.watchLaterNames.some((n) => t.includes(n));
+      const s = WLM.norm(o.textContent);
+      return WLM.TEXT.watchLaterNames.some((n) => s.includes(n));
     });
     return byName || opts[0];
   }
@@ -132,7 +128,7 @@
     return d && d.checked != null ? d.checked : null;
   }
 
-  // action : "read" (détecte l'état) ou "toggle" (ajoute / retire).
+  // action: "read" (detect the state) or "toggle" (add / remove).
   async function run(action) {
     if (busy || !isWatch()) return;
     const id = videoId();
@@ -142,21 +138,21 @@
     WLM.setSilent(true);
     try {
       const root = WLM.qVisible("actionsRoot");
-      if (!root) throw new Error("barre d'actions introuvable (actionsRoot)");
+      if (!root) throw new Error(t("errNoActions"));
       await openSaveDialog(root);
       const opt = await WLM.waitFor(findWLOption, 4000);
-      if (!opt) throw new Error("« À regarder plus tard » introuvable dans la boîte Enregistrer (saveOption)");
+      if (!opt) throw new Error(t("errNoWLOption"));
       let cur = readChecked(opt);
-      if (cur === null) throw new Error("état de la case illisible (saveOptionToggle)");
+      if (cur === null) throw new Error(t("errStateUnreadable"));
       if (action === "toggle") {
         const want = !cur;
         (WLM.q("saveOptionToggle", opt) || opt).click();
         const res = await WLM.waitFor(() => {
           const o = findWLOption();
-          if (!o) return "closed"; // certaines versions ferment la boîte d'elles-mêmes
+          if (!o) return "closed"; // some versions close the dialog by themselves
           return readChecked(o) === want ? "ok" : null;
         }, 3000);
-        if (!res) throw new Error("le changement n'a pas été confirmé par YouTube");
+        if (!res) throw new Error(t("errNotConfirmed"));
         cur = want;
       }
       if (videoId() === id) saved = cur;
@@ -206,6 +202,6 @@
   document.addEventListener("yt-navigate-finish", () => setTimeout(tick, 300));
   tick();
 
-  // Pour le diagnostic.
+  // For the diagnostic.
   WLM.watch = { isWatch, findSaveButton, openSaveDialog, findWLOption, readChecked, isBusy: () => busy };
 })();

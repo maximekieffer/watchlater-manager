@@ -1,45 +1,43 @@
 "use strict";
 /*
- * Watch Later Manager : TOUT ce qui dépend de la structure de YouTube est ici.
+ * Watch Later Manager: EVERYTHING that depends on YouTube's page structure lives here.
  *
- * Quand YouTube change sa page, c'est (normalement) le seul fichier à modifier.
- *  - SEL  : sélecteurs CSS. Chaque entrée est une LISTE essayée dans l'ordre ;
- *           la première qui trouve quelque chose gagne. Ajoutez la nouvelle
- *           variante EN TÊTE de liste, gardez les anciennes en secours.
- *  - DATA : où lire les données internes (.data) des composants YouTube.
- *           C'est la source prioritaire (plus stable que le HTML) ; le HTML
- *           sert de secours.
- *  - TEXT : indices de texte multilingues (dates, libellés).
+ * When YouTube changes its page, this should be the only file to edit.
+ *  - SEL  : CSS selectors. Each entry is a LIST tried in order; the first one that
+ *           matches wins. Put a new variant FIRST and keep the old ones as fallbacks.
+ *  - DATA : where to read the internal data (.data) of YouTube's components.
+ *           This is the primary source (more stable than the HTML); HTML is the fallback.
+ *  - TEXT : multilingual text hints (dates, labels).
  *
- * Le bouton « Diagnostic » du popup teste chacune de ces entrées et exporte la
- * structure de la page (sans contenu personnel) pour faciliter la correction.
+ * The popup's "Diagnostic" button tests each entry and exports the page structure
+ * (no personal content) to make fixes easy.
  */
 
 var WLM = {};
 
 WLM.SEL = {
-  // ---------- Page playlist (youtube.com/playlist?list=WL) ----------
+  // ---------- Playlist page (youtube.com/playlist?list=WL) ----------
   activeBrowse: ['ytd-browse[page-subtype="playlist"]:not([hidden])'],
-  // Le panneau est inséré juste AVANT la liste des vidéos (colonne de droite)…
+  // The panel goes right BEFORE the video list (right-hand column)…
   panelBefore: ["ytd-playlist-video-list-renderer"],
-  // …sinon en tête de ce conteneur (peut être recouvert par la carte d'en-tête, vu le 2026-12-16).
+  // …otherwise at the top of this container (can be covered by the header card, seen 2026-12-16).
   panelAnchor: ["ytd-two-column-browse-results-renderer #primary", "#primary"],
   playlistTitle: [
     "yt-page-header-view-model h1",
     "ytd-playlist-header-renderer yt-dynamic-sizing-formatted-string",
     "ytd-playlist-header-renderer #title",
   ],
-  // En-tête de la playlist, pour lire le nombre de vidéos annoncé (« 20 vidéos »).
+  // Playlist header, to read the advertised video count ("20 videos").
   playlistHeader: ["ytd-playlist-header-renderer"],
   playlistStats: ["ytd-playlist-header-renderer .metadata-stats", "ytd-playlist-byline-renderer", "ytd-playlist-header-renderer"],
   item: ["ytd-playlist-video-renderer"],
-  // Les entrées suivantes sont cherchées À L'INTÉRIEUR d'un item.
+  // The following entries are searched INSIDE an item.
   itemLink: ["a#video-title", "a#thumbnail"],
   itemTitle: ["#video-title"],
   itemChannel: ["ytd-channel-name a", "#channel-name a", "#byline a"],
   itemInfoSpans: ["#video-info span", "#metadata-line span"],
   itemProgress: [
-    ".ytwThumbnailOverlayResumePlaybackRendererThumbnailOverlayResumePlaybackProgress", // vu le 2026-12-16
+    ".ytwThumbnailOverlayResumePlaybackRendererThumbnailOverlayResumePlaybackProgress", // seen 2026-12-16
     'ytw-thumbnail-overlay-resume-playback-renderer [style*="width"]',
     "ytd-thumbnail-overlay-resume-playback-renderer #progress",
     ".ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment",
@@ -52,7 +50,7 @@ WLM.SEL = {
     "ytd-menu-renderer button",
   ],
   continuation: ["ytd-continuation-item-renderer"],
-  // Entrées du menu ⋮ ouvert (dans le conteneur de popups de YouTube).
+  // Entries of the open ⋮ menu (inside YouTube's popup container).
   popupMenuItem: [
     "ytd-popup-container ytd-menu-service-item-renderer",
     "ytd-popup-container ytd-menu-navigation-item-renderer",
@@ -61,23 +59,24 @@ WLM.SEL = {
   ],
   menuItemClickable: ["tp-yt-paper-item", '[role="menuitem"]', "button", '[role="button"]'],
 
-  // ---------- Page vidéo (youtube.com/watch) ----------
+  // ---------- Video page (youtube.com/watch) ----------
   actionsRoot: ["ytd-watch-metadata #actions", "ytd-watch-flexy #actions"],
-  // Cherchées À L'INTÉRIEUR de actionsRoot :
+  // Searched INSIDE actionsRoot:
   actionRow: ["#top-level-buttons-computed", "#flexible-item-buttons"],
   overflowButton: [
     "ytd-menu-renderer > yt-button-shape#button-shape button",
     "ytd-menu-renderer > yt-icon-button#button button",
     "ytd-menu-renderer > yt-icon-button button",
   ],
-  // Boîte « Enregistrer dans… » :
+  // "Save to…" dialog:
   saveOption: [
     "ytd-popup-container ytd-playlist-add-to-option-renderer",
-    "ytd-popup-container toggleable-list-item-view-model",
+    "ytd-popup-container toggleable-list-item-view-model", // seen 2026-12-16
     "ytd-popup-container yt-list-item-view-model",
   ],
-  // Cherchée À L'INTÉRIEUR d'une option :
+  // Searched INSIDE an option:
   saveOptionToggle: ["tp-yt-paper-checkbox", '[role="checkbox"]', "[aria-pressed]", "button", '[role="button"]'],
+  // The new Save sheet has no close button (Escape closes it).
   saveDialogClose: [
     "ytd-add-to-playlist-renderer #close-button button",
     "ytd-add-to-playlist-renderer #close-button",
@@ -91,9 +90,9 @@ WLM.SEL = {
   backdrop: ["tp-yt-iron-overlay-backdrop"],
 };
 
-/* ---------- Données internes (.data) ---------- */
+/* ---------- Internal component data (.data) ---------- */
 
-// Lit l'objet .data d'un composant YouTube (côté page, via wrappedJSObject).
+// Reads a YouTube component's .data object (page side, via Firefox's wrappedJSObject).
 WLM.raw = (el) => {
   try {
     const w = el && (el.wrappedJSObject || el);
@@ -103,7 +102,7 @@ WLM.raw = (el) => {
   }
 };
 
-// Texte d'un objet YouTube { simpleText } ou { runs: [{ text }] } ou { content }.
+// Text of a YouTube object: { simpleText } or { runs: [{ text }] } or { content }.
 WLM.ytText = (o) => {
   try {
     if (!o) return "";
@@ -120,7 +119,7 @@ WLM.ytText = (o) => {
 };
 
 WLM.DATA = {
-  // Item de playlist (playlistVideoRenderer). Renvoie null si .data illisible.
+  // Playlist item (playlistVideoRenderer). Returns null if .data is unreadable.
   item(el) {
     const d = WLM.raw(el);
     if (!d || !d.videoId) return null;
@@ -142,12 +141,12 @@ WLM.DATA = {
       if (d.publishedTimeText) info.push(WLM.ytText(d.publishedTimeText));
       return {
         id: String(d.videoId),
-        setVideoId: d.setVideoId ? String(d.setVideoId) : null, // id de l'entrée dans la playlist
+        setVideoId: d.setVideoId ? String(d.setVideoId) : null, // id of the entry inside the playlist
         title: WLM.ytText(d.title).trim(),
         channel: WLM.ytText(d.shortBylineText).trim(),
         progress,
         info,
-        // Vidéos privées/supprimées (vu le 2026-12-16) : pas de champ isPlayable, ni chaîne, ni durée.
+        // Private/deleted videos (seen 2026-12-16): no isPlayable field, no channel, no duration.
         playable:
           d.isPlayable === false || (d.isPlayable == null && !d.shortBylineText && !d.lengthSeconds) ? false : true,
       };
@@ -156,9 +155,9 @@ WLM.DATA = {
     }
   },
 
-  // Entrée de menu ⋮ : est-ce « Retirer de cette playlist » ? Pour quelle vidéo ?
-  // Renvoie { remove, videoId, setVideoId, playlistId } ou null si .data illisible.
-  // Sur « À regarder plus tard », YouTube utilise ACTION_REMOVE_VIDEO + setVideoId (vu le 2026-12-16).
+  // ⋮ menu entry: is it "Remove from this playlist"? For which video?
+  // Returns { remove, videoId, setVideoId, playlistId } or null if .data is unreadable.
+  // On Watch Later, YouTube uses ACTION_REMOVE_VIDEO + setVideoId (seen 2026-12-16).
   menuRemove(el) {
     const d = WLM.raw(el);
     if (!d) return null;
@@ -184,12 +183,12 @@ WLM.DATA = {
     }
   },
 
-  // Option de la boîte « Enregistrer » : { playlistId, title, checked } ou null.
+  // Save dialog option: { playlistId, title, checked } or null.
   saveOption(el) {
     const d = WLM.raw(el);
     if (!d) return null;
-    // Nouvelle boîte (toggleable-list-item-view-model, vu le 2026-12-16) : pas de playlistId,
-    // titre dans defaultListItem ; l'état réel est lu sur aria-pressed (isToggled = état initial seulement).
+    // New sheet (toggleable-list-item-view-model, seen 2026-12-16): no playlistId,
+    // title in defaultListItem; the real state is read from aria-pressed (isToggled is only the initial state).
     if (!d.playlistId) {
       try {
         const title = WLM.ytText(d.defaultListItem && d.defaultListItem.listItemViewModel && d.defaultListItem.listItemViewModel.title);
@@ -207,12 +206,12 @@ WLM.DATA = {
   },
 };
 
-/* ---------- Indices de texte (toutes langues, en minuscules) ---------- */
+/* ---------- Text hints (all languages, lowercase) ---------- */
 
 WLM.TEXT = {
-  // Début du libellé (aria-label ou texte) du bouton Enregistrer.
+  // Start of the Save button's label (aria-label or text).
   saveLabels: ["enregistrer", "save", "speichern", "guardar", "salva", "salvar", "opslaan", "zapisz"],
-  // Nom de la playlist « À regarder plus tard ».
+  // Name of the "Watch later" playlist.
   watchLaterNames: [
     "à regarder plus tard",
     "watch later",
@@ -224,13 +223,13 @@ WLM.TEXT = {
     "later bekijken",
     "do obejrzenia",
   ],
-  // Mots signalant une « date d'ajout » (plutôt que de mise en ligne).
+  // Words signalling a "date added" (rather than upload date).
   addedWords: ["ajouté", "ajoutée", "added", "hinzugefügt", "añadido", "agregado", "aggiunto", "adicionado"],
-  // Un texte n'est lu comme une date que s'il contient l'un de ces marqueurs
-  // (sinon « 1,3 M » vues serait pris pour « 3 m » = 3 mois).
+  // A text is read as a date only if it contains one of these markers
+  // (otherwise "1,3 M" views would be read as "3 m" = 3 months).
   ageMarkers: ["il y a", "ago", "vor ", "hace", " fa", "há", "geleden", "temu"],
-  // Unités relatives, mot entier (abréviations comprises) : [regex, nombre de jours].
-  // YouTube FR abrège (vu le 2026-12-16) : « il y a 1 a », « il y a 3 m. », « il y a 12 h ».
+  // Relative units, whole word (abbreviations included): [regex, number of days].
+  // YouTube FR abbreviates (seen 2026-12-16): "il y a 1 a", "il y a 3 m.", "il y a 12 h".
   ageUnits: [
     [/^(s|sec|secs|secondes?|seconds?|sekunden?|segundos?|secondi)$/, 1 / 86400],
     [/^(min|mins|minutes?|minuten?|minutos?|minuti)$/, 1 / 1440],
@@ -242,7 +241,7 @@ WLM.TEXT = {
   ],
 };
 
-// « il y a 3 m. », « il y a 1 a », « 3 months ago », « vor 3 Monaten »… → nombre de jours, ou null.
+// "il y a 3 m.", "il y a 1 a", "3 months ago", "vor 3 Monaten"… → number of days, or null.
 WLM.parseAge = (text) => {
   const t = WLM.norm(text);
   if (!WLM.TEXT.ageMarkers.some((m) => t.includes(m))) return null;

@@ -1,10 +1,18 @@
 "use strict";
 
+// Chrome/Edge expose `chrome`, Firefox exposes `browser`.
+if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") globalThis.browser = globalThis.chrome;
+
 const WL_URL = "https://www.youtube.com/playlist?list=WL";
 const $ = (id) => document.getElementById(id);
+const t = (key, ...subs) => browser.i18n.getMessage(key, subs.map(String)) || key;
+
+// Static texts.
+document.documentElement.lang = browser.i18n.getUILanguage();
+for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
 
 (async () => {
-  // L'URL n'est visible que pour les onglets couverts par nos permissions (vidéo / playlist).
+  // The URL is only visible for tabs covered by our permissions (video / playlist).
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let page = "other";
   if (tab && tab.url) {
@@ -17,12 +25,9 @@ const $ = (id) => document.getElementById(id);
       }
     } catch (_) {}
   }
-  $("where").textContent = {
-    watch: "Vous êtes sur une page vidéo.",
-    watchlater: "Vous êtes sur la page « À regarder plus tard ».",
-    playlist: "Vous êtes sur une autre playlist (non gérée).",
-    other: "Ni une vidéo, ni la page « À regarder plus tard ».",
-  }[page];
+  $("where").textContent = t(
+    { watch: "popupWhereWatch", watchlater: "popupWhereWL", playlist: "popupWherePlaylist", other: "popupWhereOther" }[page]
+  );
   $("go").disabled = page === "watchlater";
   $("diag").disabled = !(page === "watch" || page === "watchlater");
 
@@ -32,7 +37,7 @@ const $ = (id) => document.getElementById(id);
     window.close();
   });
 
-  // Réglages + dernier nettoyage
+  // Settings + last cleanup.
   const s = await browser.storage.local.get(["threshold", "pacing", "lastRun"]);
   $("threshold").value = s.threshold ?? 90;
   $("pacing").value = s.pacing ?? "normal";
@@ -46,26 +51,25 @@ const $ = (id) => document.getElementById(id);
 
   const r = s.lastRun;
   if (r) {
-    const when = new Date(r.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-    let txt = `${when} · ${r.modeLabel || r.mode}\n${r.removed} supprimée(s) sur ${r.planned}`;
-    if (r.stopped) txt += " (arrêté)";
-    if (r.error) txt += `\nErreur : ${r.error}`;
+    const when = new Date(r.date).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+    let txt = `${when} · ${r.modeLabel || r.mode}\n${t("popupRunSummary", r.removed, r.planned)}`;
+    if (r.stopped) txt += " " + t("popupRunStopped");
+    if (r.error) txt += "\n" + t("popupRunError", r.error);
     $("last").textContent = txt;
-    $("last").style.whiteSpace = "pre-wrap";
   }
 
-  // Diagnostic
+  // Diagnostic.
   $("diag").addEventListener("click", async () => {
     $("diag").disabled = true;
-    $("diag-result").textContent = "Diagnostic en cours…";
+    $("diag-result").textContent = t("popupDiagRunning");
     try {
       const res = await browser.tabs.sendMessage(tab.id, { type: "wlm-diagnostic" });
-      if (!res) throw new Error("pas de réponse");
+      if (!res) throw new Error("no response");
       $("diag-result").textContent = res.failed.length
-        ? `${res.failed.length} sélecteur(s) en échec : ${res.failed.join(", ")}\nFichier : ${res.file} (dans Téléchargements)`
-        : `Tous les sélecteurs répondent.\nFichier : ${res.file} (dans Téléchargements)`;
+        ? t("popupDiagFailed", res.failed.length, res.failed.join(", "), res.file)
+        : t("popupDiagOk", res.file);
     } catch (e) {
-      $("diag-result").textContent = "Le script n'est pas chargé sur cet onglet. Rechargez la page YouTube et réessayez.";
+      $("diag-result").textContent = t("popupDiagNoScript");
     } finally {
       $("diag").disabled = false;
     }

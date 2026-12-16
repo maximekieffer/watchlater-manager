@@ -1,1 +1,1 @@
-Déposer ici les fichiers wlm-diagnostic-*.json.
+Drop wlm-diagnostic-*.json files here. They are git-ignored.

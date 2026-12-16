@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <title>Watch Later Manager</title>
@@ -78,46 +78,48 @@
       .muted {
         color: var(--muted);
       }
+      .pre {
+        white-space: pre-wrap;
+      }
       #where {
         margin-bottom: 8px;
       }
       #diag-result {
         margin-top: 6px;
-        white-space: pre-wrap;
       }
     </style>
   </head>
   <body>
-    <h1>Watch Later Manager</h1>
+    <h1 data-i18n="extName"></h1>
     <div id="where" class="muted">…</div>
-    <button id="go" type="button">Aller à « À regarder plus tard »</button>
+    <button id="go" type="button" data-i18n="popupGo"></button>
 
     <section>
-      <h2>Dernier nettoyage</h2>
-      <div id="last" class="muted">Aucun pour l'instant.</div>
+      <h2 data-i18n="popupLastRun"></h2>
+      <div id="last" class="muted pre" data-i18n="popupNoRun"></div>
     </section>
 
     <section>
-      <h2>Réglages</h2>
+      <h2 data-i18n="popupSettings"></h2>
       <div class="row">
-        <label for="threshold">Seuil « vue » par défaut</label>
+        <label for="threshold" data-i18n="popupThreshold"></label>
         <span><input id="threshold" type="number" min="50" max="100" step="1" /> %</span>
       </div>
       <div class="row">
-        <label for="pacing">Vitesse de suppression</label>
+        <label for="pacing" data-i18n="popupPacing"></label>
         <select id="pacing">
-          <option value="lent">Lente (2,5–4 s)</option>
-          <option value="normal">Normale (1,5–2,5 s)</option>
-          <option value="rapide">Rapide (1–1,6 s)</option>
+          <option value="lent" data-i18n="pacingSlow"></option>
+          <option value="normal" data-i18n="pacingNormal"></option>
+          <option value="rapide" data-i18n="pacingFast"></option>
         </select>
       </div>
     </section>
 
     <section>
-      <h2>Diagnostic</h2>
-      <div class="muted">Teste les sélecteurs sur cette page et télécharge un fichier de structure (sans contenu personnel).</div>
-      <div class="row"><button id="diag" type="button" disabled>Lancer le diagnostic</button></div>
-      <div id="diag-result" class="muted"></div>
+      <h2 data-i18n="popupDiag"></h2>
+      <div class="muted" data-i18n="popupDiagHelp"></div>
+      <div class="row"><button id="diag" type="button" disabled data-i18n="popupDiagRun"></button></div>
+      <div id="diag-result" class="muted pre"></div>
     </section>
 
     <script src="popup.js"></script>

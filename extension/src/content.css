@@ -1,5 +1,5 @@
-/* Couleurs propres à l'extension (les variables de YouTube ne sont pas fiables ici).
-   YouTube met l'attribut [dark] sur <html> en thème sombre. */
+/* Extension-owned colors (YouTube's CSS variables are not reliable here).
+   YouTube sets the [dark] attribute on <html> in dark theme. */
 #wlm-panel,
 #wlm-wl-btn {
   --wlm-fg: #0f0f0f;
@@ -27,7 +27,7 @@ html[dark] #wlm-wl-btn {
   --wlm-ok: #81c995;
 }
 
-/* ---------- Panneau de nettoyage ---------- */
+/* ---------- Cleaner panel ---------- */
 #wlm-panel {
   margin: 12px 0 16px;
   padding: 14px 16px;
@@ -126,11 +126,11 @@ html[dark] #wlm-wl-btn {
   font-weight: 500;
 }
 
-/* ---------- Bouton « Regarder plus tard » ---------- */
+/* ---------- "Watch later" button ---------- */
 #wlm-wl-wrap {
-  /* La rangée de YouTube n'est PAS en flex : rester inline-flex (sinon retour à la ligne).
-     vertical-align: top évite que l'icône seule décale la ligne de base des boutons voisins
-     (vu le 2026-12-16). */
+  /* YouTube's row is NOT a flex container: stay inline-flex (otherwise it wraps).
+     vertical-align: top keeps the icon-only box from shifting the neighbours' baseline
+     (seen 2026-12-16). */
   display: inline-flex;
   align-items: center;
   vertical-align: top;
@@ -170,7 +170,7 @@ html[dark] #wlm-wl-btn {
   box-shadow: inset 0 0 0 2px var(--wlm-error);
 }
 
-/* ---------- Popups YouTube rendues invisibles pendant une action du script ---------- */
+/* ---------- YouTube popups made invisible while the script acts ---------- */
 html.wlm-silent ytd-popup-container tp-yt-iron-dropdown,
 html.wlm-silent ytd-popup-container tp-yt-paper-dialog,
 html.wlm-silent ytd-popup-container yt-sheet-view-model,
@@ -178,7 +178,7 @@ html.wlm-silent tp-yt-iron-overlay-backdrop {
   opacity: 0 !important;
 }
 
-/* ---------- Message temporaire ---------- */
+/* ---------- Toast ---------- */
 #wlm-toast {
   position: fixed;
   left: 50%;

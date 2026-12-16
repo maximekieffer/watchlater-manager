@@ -1,9 +1,21 @@
 "use strict";
-/* Petits outils partagés (aucune dépendance à la structure de YouTube ici). */
+/* Shared helpers (nothing here depends on YouTube's structure). */
+
+// Chrome/Edge expose `chrome`, Firefox exposes `browser`.
+if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") globalThis.browser = globalThis.chrome;
+
+// Translated string from _locales (browser UI language, English by default).
+WLM.t = (key, ...subs) => {
+  try {
+    return browser.i18n.getMessage(key, subs.map(String)) || key;
+  } catch (_) {
+    return key;
+  }
+};
 
 WLM.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Attend que fn() renvoie une valeur « vraie » ; renvoie cette valeur, ou null après timeout.
+// Waits until fn() returns a truthy value; returns that value, or null after the timeout.
 WLM.waitFor = async (fn, timeout = 3000, interval = 100) => {
   const end = Date.now() + timeout;
   for (;;) {
@@ -20,18 +32,18 @@ WLM.waitFor = async (fn, timeout = 3000, interval = 100) => {
 WLM.visible = (el) => {
   if (!el || !el.isConnected) return false;
   if (el.getClientRects().length) return true;
-  // Les composants en display:contents n'ont pas de boîte : on regarde leurs enfants.
+  // display:contents components have no box: look at their children.
   if (getComputedStyle(el).display === "contents") return [...el.children].some(WLM.visible);
   return false;
 };
 
 const sels = (key) => {
   const list = WLM.SEL[key];
-  if (!list) throw new Error(`Clé de sélecteur inconnue : ${key}`);
+  if (!list) throw new Error(`Unknown selector key: ${key}`);
   return list;
 };
 
-// Premier élément trouvé (première variante qui matche).
+// First element found (first matching variant).
 WLM.q = (key, root = document) => {
   if (!root) return null;
   for (const s of sels(key)) {
@@ -41,7 +53,7 @@ WLM.q = (key, root = document) => {
   return null;
 };
 
-// Tous les éléments de la première variante qui matche.
+// All elements of the first matching variant.
 WLM.qa = (key, root = document) => {
   if (!root) return [];
   for (const s of sels(key)) {
@@ -51,7 +63,7 @@ WLM.qa = (key, root = document) => {
   return [];
 };
 
-// Premier élément VISIBLE.
+// First VISIBLE element.
 WLM.qVisible = (key, root = document) => {
   if (!root) return null;
   for (const s of sels(key)) {
@@ -60,7 +72,7 @@ WLM.qVisible = (key, root = document) => {
   return null;
 };
 
-// Éléments VISIBLES de la première variante qui en a.
+// VISIBLE elements of the first variant that has any.
 WLM.qaVisible = (key, root = document) => {
   if (!root) return [];
   for (const s of sels(key)) {
@@ -72,7 +84,7 @@ WLM.qaVisible = (key, root = document) => {
 
 WLM.anyVisible = (key, root = document) => sels(key).some((s) => [...root.querySelectorAll(s)].some(WLM.visible));
 
-// Clique sur la partie cliquable d'une entrée de menu.
+// Clicks the clickable part of a menu entry.
 WLM.clickMenuItem = (el) => (WLM.q("menuItemClickable", el) || el).click();
 
 WLM.pressEscape = () => {
@@ -84,7 +96,7 @@ WLM.pressEscape = () => {
   }
 };
 
-// Ferme les menus / boîtes de dialogue YouTube ouverts. Renvoie true si tout est fermé.
+// Closes open YouTube menus / dialogs. Returns true when everything is closed.
 WLM.closePopups = async () => {
   const closed = () => !WLM.anyVisible("openPopups");
   if (closed()) return true;
@@ -99,10 +111,10 @@ WLM.closePopups = async () => {
   return !!(await WLM.waitFor(closed, 1000));
 };
 
-// Rend les popups YouTube invisibles (mais toujours cliquables par le script).
+// Makes YouTube popups invisible (still clickable by the script).
 WLM.setSilent = (on) => document.documentElement.classList.toggle("wlm-silent", !!on);
 
-// Petit message temporaire en bas de l'écran.
+// Short-lived message at the bottom of the screen.
 WLM.toast = (msg, ms = 6000) => {
   let t = document.getElementById("wlm-toast");
   if (!t) {
@@ -116,7 +128,7 @@ WLM.toast = (msg, ms = 6000) => {
   WLM._toastTimer = setTimeout(() => t.classList.remove("wlm-show"), ms);
 };
 
-// Téléchargement local d'un fichier (aucune requête réseau : URL blob locale).
+// Local file download (no network request: local blob URL).
 WLM.download = (filename, content, type) => {
   const blob = new Blob([content], { type });
   const a = document.createElement("a");
@@ -131,7 +143,7 @@ WLM.download = (filename, content, type) => {
 
 WLM.stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
 
-// Création d'éléments sans innerHTML.
+// Element creation without innerHTML.
 WLM.h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {

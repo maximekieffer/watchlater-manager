@@ -1,5 +1,8 @@
-# Fichiers de diagnostic téléchargés (structure de page YouTube) : jamais dans le dépôt
+# Diagnostic files (YouTube page structure): never committed
 diagnostics/*
 !diagnostics/README.txt
-# Exports CSV éventuels
+# CSV exports
 *.csv
+# web-ext build output
+web-ext-artifacts/
+node_modules/

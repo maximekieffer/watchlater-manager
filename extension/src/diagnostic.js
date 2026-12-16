@@ -1,14 +1,13 @@
 "use strict";
 /*
- * Diagnostic : lancé depuis le popup. Teste chaque entrée de selectors.js sur la
- * page courante et télécharge un fichier JSON avec la STRUCTURE de la page :
- * balises, ids, classes, attributs aria et forme des données internes.
- * Aucun titre, nom de chaîne, nom de playlist personnelle ni texte affiché.
+ * Diagnostic, started from the popup. Tests every selectors.js entry on the current
+ * page and downloads a JSON file describing the page STRUCTURE: tags, ids, classes,
+ * aria attributes and the shape of the internal data.
+ * No titles, channel names, personal playlist names or displayed text.
  */
 (() => {
   const SAFE_VALUE_KEYS = new Set(["action", "containsSelectedVideos", "isPlayable", "percentDurationWatched", "iconType", "style"]);
-  // Absents normalement dans certains cas (ex. liste entièrement chargée) : pas un échec.
-  // saveDialogClose : la nouvelle boîte Enregistrer n'a pas de bouton fermer (fermeture par Échap).
+  // Normally absent in some cases (e.g. list fully loaded, new Save sheet): not a failure.
   const OPTIONAL = new Set(["continuation", "saveDialogClose"]);
   const ATTRS = new Set(["role", "type", "hidden", "page-subtype", "checked", "disabled", "is-empty"]);
 
@@ -17,7 +16,7 @@
     return undefined;
   });
 
-  /* ---------- Outils ---------- */
+  /* ---------- Helpers ---------- */
 
   function testKey(key, root) {
     const label = !root ? null : root.nodeType === 9 ? "document" : root.tagName.toLowerCase() + (root.id ? "#" + root.id : "");
@@ -25,7 +24,7 @@
     if (OPTIONAL.has(key)) res.optional = true;
     if (!root) {
       res.ok = false;
-      res.reason = "pas de conteneur parent";
+      res.reason = "no parent container";
       return res;
     }
     for (const s of WLM.SEL[key]) {
@@ -55,7 +54,7 @@
     for (const a of el.attributes) {
       if (a.name.startsWith("aria-") || ATTRS.has(a.name)) {
         const isLabel = a.name === "aria-label" || a.name === "aria-description";
-        attrs[a.name] = isLabel && (priv || !isControl(el)) ? `<${a.value.length} car.>` : a.value.slice(0, 80);
+        attrs[a.name] = isLabel && (priv || !isControl(el)) ? `<${a.value.length} chars>` : a.value.slice(0, 80);
       } else if (a.name === "style") {
         const m = a.value.match(/width:\s*[\d.]+%/);
         if (m) attrs.style = m[0];
@@ -67,7 +66,7 @@
     if (!WLM.visible(el)) node.invisible = true;
     let textLen = 0;
     for (const c of el.childNodes) if (c.nodeType === 3) textLen += c.textContent.trim().length;
-    if (textLen) node.text = `<${textLen} car.>`;
+    if (textLen) node.text = `<${textLen} chars>`;
     if (WLM.raw(el)) node.hasData = true;
     if (depth > 0 && el.children.length) {
       node.children = [...el.children]
@@ -80,15 +79,15 @@
 
   const snap = (el, depth = 8) => (el ? skeleton(el, depth, { n: 800 }) : null);
 
-  // Forme des données internes : noms de clés et types, jamais les valeurs (sauf liste blanche).
+  // Shape of the internal data: key names and types, never values (except an allow-list).
   function dataShape(obj, depth = 4, key = "") {
     try {
       if (obj == null) return null;
-      const t = typeof obj;
-      if (t !== "object") {
+      const type = typeof obj;
+      if (type !== "object") {
         if (SAFE_VALUE_KEYS.has(key)) return obj;
         if (key === "playlistId") return obj === "WL" ? "WL" : "<id>";
-        return t;
+        return type;
       }
       if (depth === 0) return "object";
       if (typeof obj.length === "number" && typeof obj !== "string") {
@@ -105,20 +104,20 @@
       }
       return out;
     } catch (e) {
-      return "<illisible>";
+      return "<unreadable>";
     }
   }
 
   const shapeOf = (el, depth = 4) => (el ? dataShape(WLM.raw(el), depth) : null);
 
-  /* ---------- Page playlist ---------- */
+  /* ---------- Playlist page ---------- */
 
   async function diagPlaylist(report) {
     const root = WLM.playlist.activeBrowse();
-    const t = report.selectors;
-    t.push(testKey("activeBrowse", document));
-    t.push(testKey("panelBefore", root));
-    t.push(testKey("panelAnchor", root));
+    const tests = report.selectors;
+    tests.push(testKey("activeBrowse", document));
+    tests.push(testKey("panelBefore", root));
+    tests.push(testKey("panelAnchor", root));
     const p = document.getElementById("wlm-panel");
     if (p) {
       const r = p.getBoundingClientRect();
@@ -128,31 +127,31 @@
         rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
       };
     } else report.checks.panel = "absent";
-    t.push(testKey("playlistTitle", root));
-    t.push(testKey("item", root));
-    t.push(testKey("continuation", root));
+    tests.push(testKey("playlistTitle", root));
+    tests.push(testKey("item", root));
+    tests.push(testKey("continuation", root));
 
     const items = WLM.qa("item", root);
     const first = items[0] || null;
-    for (const k of ["itemLink", "itemTitle", "itemChannel", "itemInfoSpans", "itemMenuButton"]) t.push(testKey(k, first));
+    for (const k of ["itemLink", "itemTitle", "itemChannel", "itemInfoSpans", "itemMenuButton"]) tests.push(testKey(k, first));
 
-    // Barre de progression : on cherche sur toute la liste chargée.
+    // Progress bar: look across the whole loaded list.
     const withBar = items.find((el) => WLM.q("itemProgress", el));
     const prog = testKey("itemProgress", withBar || first);
-    prog.note = withBar ? "trouvée sur au moins un item" : "aucune barre trouvée sur les items chargés";
-    t.push(prog);
+    prog.note = withBar ? "found on at least one item" : "no bar found on the loaded items";
+    tests.push(prog);
 
     const parsed = items.slice(0, 50).map((el) => WLM.playlist.readItem(el));
     report.checks.itemsLoaded = items.length;
     report.checks.dataReadable = items.slice(0, 50).filter((el) => WLM.DATA.item(el)).length + " / " + Math.min(50, items.length);
-    report.checks.withProgress = parsed.filter((p) => p.progress > 0).length;
-    report.checks.withAge = parsed.filter((p) => p.ageDays != null).length;
-    report.checks.unavailable = parsed.filter((p) => p.unavailable).length;
-    // Ligne « vues • date » : texte d'interface YouTube, chiffres masqués (N).
+    report.checks.withProgress = parsed.filter((x) => x.progress > 0).length;
+    report.checks.withAge = parsed.filter((x) => x.ageDays != null).length;
+    report.checks.unavailable = parsed.filter((x) => x.unavailable).length;
+    // "views • date" line: YouTube UI text, digits masked (N).
     report.checks.infoSamples = items.slice(0, 5).map((el) => {
       const d = WLM.DATA.item(el);
       const texts = [...((d && d.info) || []), ...WLM.qa("itemInfoSpans", el).map((s) => s.textContent || "")];
-      return texts.map((t) => t.replace(/\d/g, "N").trim()).filter(Boolean);
+      return texts.map((s) => s.replace(/\d/g, "N").trim()).filter(Boolean);
     });
 
     report.structure.firstItem = snap(first);
@@ -160,7 +159,7 @@
     const unav = items.find((el) => WLM.playlist.readItem(el).unavailable);
     if (unav) report.data.unavailableItem = shapeOf(unav, 3);
 
-    // Items dont les champs de données diffèrent de la majorité (ex. vidéo bloquée non détectée).
+    // Items whose data fields differ from the majority (e.g. an undetected blocked video).
     const keySets = items.map((el) => {
       try {
         const d = WLM.raw(el);
@@ -191,7 +190,7 @@
       .filter(Boolean)
       .slice(0, 25);
 
-    // Ouvre le menu ⋮ du premier item pour vérifier l'entrée « Retirer » (sans cliquer dessus).
+    // Opens the first item's ⋮ menu to check the "Remove" entry (without clicking it).
     if (first && !WLM.playlist.isBusy()) {
       const btn = WLM.q("itemMenuButton", first);
       if (btn) {
@@ -202,10 +201,9 @@
         }, 3000);
         const menu = testKey("popupMenuItem", document);
         menu.visibleAfterClick = entries ? entries.length : 0;
-        t.push(menu);
+        tests.push(menu);
         if (entries) {
-          const removeByData = entries.filter((e) => WLM.DATA.menuRemove(e)?.remove).length;
-          report.checks.menuRemoveEntryByData = removeByData;
+          report.checks.menuRemoveEntryByData = entries.filter((e) => WLM.DATA.menuRemove(e)?.remove).length;
           report.data.menuEntries = entries.map((e) => shapeOf(e, 6));
           report.structure.menu = snap(entries[0].parentElement, 6);
         }
@@ -214,14 +212,14 @@
     }
   }
 
-  /* ---------- Page vidéo ---------- */
+  /* ---------- Video page ---------- */
 
   async function diagWatch(report) {
-    const t = report.selectors;
-    t.push(testKey("actionsRoot", document));
+    const tests = report.selectors;
+    tests.push(testKey("actionsRoot", document));
     const root = WLM.qVisible("actionsRoot");
-    t.push(testKey("actionRow", root));
-    t.push(testKey("overflowButton", root));
+    tests.push(testKey("actionRow", root));
+    tests.push(testKey("overflowButton", root));
     report.checks.saveButtonFound = !!(root && WLM.watch.findSaveButton(root));
     report.checks.ourButtonPresent = !!document.getElementById("wlm-wl-btn");
     report.structure.actions = snap(root, 9);
@@ -231,12 +229,12 @@
     try {
       await WLM.watch.openSaveDialog(root);
       const opt = await WLM.waitFor(WLM.watch.findWLOption, 4000);
-      t.push(testKey("saveOption", document));
-      t.push(testKey("saveDialogClose", document));
-      t.push(testKey("openPopups", document));
+      tests.push(testKey("saveOption", document));
+      tests.push(testKey("saveDialogClose", document));
+      tests.push(testKey("openPopups", document));
       report.checks.watchLaterOptionFound = !!opt;
       if (opt) {
-        t.push(testKey("saveOptionToggle", opt));
+        tests.push(testKey("saveOptionToggle", opt));
         const so = WLM.DATA.saveOption(opt);
         report.checks.watchLaterFoundByData =
           !!so && (so.playlistId === "WL" || WLM.TEXT.watchLaterNames.includes(WLM.norm(so.title || "")));
@@ -244,17 +242,16 @@
         report.checks.checkedStateReadable = WLM.watch.readChecked(opt) !== null;
         report.data.watchLaterOption = shapeOf(opt, 4);
       }
-      const popup = WLM.qVisible("openPopups");
-      report.structure.saveDialog = snap(popup, 10);
+      report.structure.saveDialog = snap(WLM.qVisible("openPopups"), 10);
     } catch (e) {
-      report.errors.push("Boîte Enregistrer : " + e.message);
+      report.errors.push("Save dialog: " + e.message);
     } finally {
       await WLM.closePopups();
       WLM.setSilent(false);
     }
   }
 
-  /* ---------- Lancement ---------- */
+  /* ---------- Entry point ---------- */
 
   async function runDiagnostic() {
     const page = location.pathname === "/watch" ? "watch" : WLM.playlist.isWL() ? "watchlater" : "other";
@@ -264,7 +261,7 @@
       date: new Date().toISOString(),
       page,
       lang: document.documentElement.lang || "",
-      firefox: (navigator.userAgent.match(/Firefox\/[\d.]+/) || [""])[0],
+      browser: (navigator.userAgent.match(/(Firefox|Edg|Chrome)\/[\d.]+/) || [""])[0],
       selectors: [],
       checks: {},
       data: {},
@@ -274,7 +271,7 @@
     try {
       if (page === "watch") await diagWatch(report);
       else if (page === "watchlater") await diagPlaylist(report);
-      else report.errors.push("Page non prise en charge : ouvrez une vidéo ou la page À regarder plus tard.");
+      else report.errors.push(WLM.t("diagUnsupported"));
     } catch (e) {
       report.errors.push(String(e && e.message ? e.message : e));
     }
@@ -283,11 +280,7 @@
 
     const file = `wlm-diagnostic-${page}-${WLM.stamp()}.json`;
     WLM.download(file, JSON.stringify(report, null, 2), "application/json");
-    WLM.toast(
-      failed.length
-        ? `Diagnostic : ${failed.length} sélecteur(s) en échec (${failed.join(", ")}). Fichier ${file} téléchargé.`
-        : `Diagnostic : tous les sélecteurs répondent. Fichier ${file} téléchargé.`
-    );
+    WLM.toast(failed.length ? WLM.t("diagFailed", failed.length, failed.join(", "), file) : WLM.t("diagOk", file));
     return { page, file, failed, checks: report.checks, errors: report.errors };
   }
 })();
