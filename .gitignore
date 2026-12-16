@@ -1,0 +1,5 @@
+# Fichiers de diagnostic téléchargés (structure de page YouTube) : jamais dans le dépôt
+diagnostics/*
+!diagnostics/README.txt
+# Exports CSV éventuels
+*.csv

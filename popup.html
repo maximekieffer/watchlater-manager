@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Watch Later Manager</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fff;
+        --fg: #0f0f0f;
+        --muted: #606060;
+        --line: #e5e5e5;
+        --chip: #f2f2f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #212121;
+          --fg: #f1f1f1;
+          --muted: #aaa;
+          --line: #3a3a3a;
+          --chip: #303030;
+        }
+      }
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 12px 14px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 13px/1.45 system-ui, sans-serif;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin: 14px 0 6px;
+      }
+      section {
+        border-top: 1px solid var(--line);
+      }
+      button {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 16px;
+        background: var(--chip);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px 4px;
+      }
+      input[type="number"] {
+        width: 60px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      #where {
+        margin-bottom: 8px;
+      }
+      #diag-result {
+        margin-top: 6px;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Watch Later Manager</h1>
+    <div id="where" class="muted">…</div>
+    <button id="go" type="button">Aller à « À regarder plus tard »</button>
+
+    <section>
+      <h2>Dernier nettoyage</h2>
+      <div id="last" class="muted">Aucun pour l'instant.</div>
+    </section>
+
+    <section>
+      <h2>Réglages</h2>
+      <div class="row">
+        <label for="threshold">Seuil « vue » par défaut</label>
+        <span><input id="threshold" type="number" min="50" max="100" step="1" /> %</span>
+      </div>
+      <div class="row">
+        <label for="pacing">Vitesse de suppression</label>
+        <select id="pacing">
+          <option value="lent">Lente (2,5–4 s)</option>
+          <option value="normal">Normale (1,5–2,5 s)</option>
+          <option value="rapide">Rapide (1–1,6 s)</option>
+        </select>
+      </div>
+    </section>
+
+    <section>
+      <h2>Diagnostic</h2>
+      <div class="muted">Teste les sélecteurs sur cette page et télécharge un fichier de structure (sans contenu personnel).</div>
+      <div class="row"><button id="diag" type="button" disabled>Lancer le diagnostic</button></div>
+      <div id="diag-result" class="muted"></div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
